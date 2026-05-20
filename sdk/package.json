@@ -1,0 +1,42 @@
+{
+  "name": "@axon/sdk",
+  "version": "0.0.1",
+  "description": "Typed TypeScript client for Axon Explorer — REST + WebSocket.",
+  "license": "MIT",
+  "author": "Leo Manfio",
+  "homepage": "https://axon-explorer.poldo.pro",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manfioLP/axon-explorer.git",
+    "directory": "sdk"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "20.16.10",
+    "tsup": "8.3.0",
+    "typescript": "5.6.3",
+    "vitest": "2.1.2"
+  }
+}

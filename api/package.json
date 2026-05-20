@@ -1,0 +1,34 @@
+{
+  "name": "axon-explorer-api",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Axon Explorer API — read-only REST + WebSocket service (Hono).",
+  "license": "MIT",
+  "author": "Leo Manfio",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@axon/sdk": "workspace:*",
+    "@hono/node-server": "1.13.2",
+    "dotenv": "16.4.5",
+    "hono": "4.6.5",
+    "ioredis": "5.4.1",
+    "pg": "8.13.0",
+    "zod": "3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "20.16.10",
+    "@types/pg": "8.11.10",
+    "tsx": "4.19.1",
+    "typescript": "5.6.3",
+    "vitest": "2.1.2"
+  }
+}

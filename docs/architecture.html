@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Axon Explorer — Architecture &amp; Flows</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d10;
+    --bg-2: #0f1318;
+    --bg-3: #161c24;
+    --bg-4: #1a212a;
+    --line: #1f2731;
+    --line-2: #2a3441;
+    --line-3: #364250;
+    --ink: #eef2f7;
+    --ink-dim: #97a3b0;
+    --ink-faint: #586472;
+    --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --serif: 'Fraunces', Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); }
+  body {
+    color: var(--ink); font-family: var(--mono); font-size: 13px;
+    line-height: 1.5; min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse 800px 400px at top left, rgba(125, 211, 252, 0.05), transparent 60%),
+      radial-gradient(ellipse 800px 400px at bottom right, rgba(252, 211, 77, 0.04), transparent 60%);
+  }
+  header { padding: 28px 36px 22px; border-bottom: 1px solid var(--line); }
+  .brand-title {
+    font-family: var(--serif); font-weight: 700; font-size: 30px;
+    letter-spacing: -0.02em; line-height: 1; margin: 0;
+  }
+  .brand-title .accent {
+    background: linear-gradient(135deg, #7dd3fc, #c4b5fd);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .brand-sub { color: var(--ink-dim); font-size: 12px; margin-top: 8px; max-width: 780px; }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 14px;
+    font-size: 10px; color: var(--ink-dim);
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+  .nav-links { margin-top: 14px; display: flex; gap: 12px; }
+  .nav-links a {
+    font-size: 11px; color: var(--ink-dim); text-decoration: none;
+    border: 1px solid var(--line-2); padding: 5px 10px; border-radius: 3px;
+    transition: all 160ms ease;
+  }
+  .nav-links a:hover { color: var(--ink); border-color: var(--ink-faint); }
+
+  .shell { display: grid; grid-template-columns: 1fr 340px; }
+  .canvas-wrap { position: relative; overflow-x: auto; overflow-y: hidden; background: var(--bg); border-right: 1px solid var(--line); }
+  .canvas { position: relative; width: 1480px; height: 820px; }
+
+  .col-header {
+    position: absolute; top: 18px;
+    font-size: 9px; text-transform: uppercase; letter-spacing: 0.14em;
+    color: var(--ink-faint); display: flex; align-items: center; gap: 6px;
+    transform: translateX(-50%); white-space: nowrap;
+    transition: opacity 200ms ease;
+  }
+  .col-header-dot { width: 6px; height: 6px; border-radius: 2px; }
+  body.has-flow .col-header { opacity: 0.5; }
+  .col-guide {
+    position: absolute; top: 50px; bottom: 16px; width: 0;
+    border-left: 1px dashed rgba(31, 39, 49, 0.7);
+  }
+
+  .edges { position: absolute; inset: 0; pointer-events: none; }
+  .edge-path {
+    fill: none; stroke-width: 1.25; opacity: 0.35;
+    transition: stroke-width 250ms ease, opacity 250ms ease, filter 250ms ease;
+  }
+  body.has-flow .edge-path { opacity: 0.08; }
+  body.has-flow .edge-path.in-flow {
+    stroke-width: 2; opacity: 1;
+    stroke-dasharray: 6 4; animation: dash 1.6s linear infinite;
+    filter: drop-shadow(0 0 6px currentColor);
+  }
+  @keyframes dash { to { stroke-dashoffset: -20; } }
+
+  .step-marker {
+    position: absolute; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--bg); border: 2px solid currentColor;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 4px var(--bg), 0 0 16px currentColor;
+    z-index: 5;
+    animation: markerPop 280ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+  @keyframes markerPop {
+    0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+    100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  }
+
+  .node {
+    position: absolute; width: 158px; background: var(--bg-3);
+    border: 1px solid var(--line-2); border-left: 3px solid var(--cat, var(--line-2));
+    padding: 11px 13px; border-radius: 3px;
+    transition: opacity 250ms ease, border-color 250ms ease,
+                background 250ms ease, box-shadow 250ms ease, transform 250ms ease;
+    transform: translate(-50%, -50%); z-index: 2;
+  }
+  .node[data-status="compatible"] { border-style: dashed; background: var(--bg-2); }
+  .node[data-status="compatible"] .node-label { color: var(--ink-dim); }
+  .node-label { font-weight: 600; font-size: 12px; color: var(--ink); letter-spacing: -0.01em; line-height: 1.2; }
+  .node-subtitle { font-size: 9px; color: var(--ink-faint); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.08em; line-height: 1.3; }
+
+  body.has-flow .node { opacity: 0.32; background: var(--bg-2); }
+  body.has-flow .node.in-flow {
+    opacity: 1;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--flow-color, var(--cat)) 14%, var(--bg-3)), var(--bg-3) 70%);
+    border-color: var(--flow-color, var(--cat));
+    border-left-color: var(--cat);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--flow-color, var(--cat)) 40%, transparent),
+      0 10px 30px -12px color-mix(in srgb, var(--flow-color, var(--cat)) 60%, transparent);
+    transform: translate(-50%, -50%) scale(1.02);
+  }
+
+  .side { background: var(--bg-2); padding: 24px 22px; overflow-y: auto; max-height: calc(100vh - 200px); }
+  .side h2 {
+    font-family: var(--serif); font-weight: 500; font-size: 10px;
+    letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--ink-faint); margin: 0 0 12px;
+  }
+  .flows { display: flex; flex-direction: column; gap: 6px; margin-bottom: 18px; }
+  .flow-btn {
+    text-align: left; background: var(--bg-3); border: 1px solid var(--line-2);
+    border-left: 3px solid var(--flow-color, var(--line-3)); color: var(--ink);
+    padding: 10px 12px; border-radius: 3px; font-family: var(--mono); font-size: 11px;
+    cursor: pointer; transition: all 160ms ease;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .flow-btn:hover { background: var(--bg-4); border-color: var(--flow-color); }
+  .flow-btn.active {
+    background: color-mix(in srgb, var(--flow-color) 12%, var(--bg-3));
+    border-color: var(--flow-color);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--flow-color) 30%, transparent);
+  }
+  .flow-btn .flow-label {
+    font-weight: 600; color: var(--ink); letter-spacing: -0.01em;
+    font-size: 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .flow-btn .flow-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--flow-color, var(--line-3)); flex-shrink: 0; }
+  .flow-btn .flow-summary { font-size: 10px; color: var(--ink-dim); line-height: 1.45; padding-left: 16px; }
+  .clear-btn {
+    background: transparent; border: 1px dashed var(--line-2); color: var(--ink-faint);
+    padding: 8px 11px; border-radius: 3px; font-family: var(--mono); font-size: 10px;
+    cursor: pointer; text-transform: uppercase; letter-spacing: 0.08em;
+    transition: all 160ms ease; width: 100%;
+  }
+  .clear-btn:hover { color: var(--ink); border-color: var(--ink-faint); }
+
+  .steps-empty { color: var(--ink-faint); font-size: 11px; line-height: 1.7; padding: 14px; border: 1px dashed var(--line-2); border-radius: 3px; }
+  #steps.has-flow { border-left: 2px solid var(--flow-color, var(--line-3)); padding-left: 12px; }
+  .step { display: grid; grid-template-columns: 22px 1fr; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); }
+  .step:last-child { border-bottom: none; }
+  .step-n { color: var(--flow-color, #7dd3fc); font-weight: 700; font-size: 11px; padding-top: 2px; }
+  .step-route { font-size: 9px; color: var(--ink-faint); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px; }
+  .step-arrow { color: var(--flow-color, #7dd3fc); opacity: 0.7; }
+  .step-label { font-size: 11px; color: var(--ink); line-height: 1.45; }
+
+  footer {
+    padding: 16px 36px; border-top: 1px solid var(--line);
+    color: var(--ink-faint); font-size: 9px;
+    text-transform: uppercase; letter-spacing: 0.08em;
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 2px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--ink-faint); }
+
+  @media (max-width: 1100px) {
+    .shell { grid-template-columns: 1fr; }
+    .side { border-top: 1px solid var(--line); max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1 class="brand-title">Ax<span class="accent">on</span> Explorer — Architecture &amp; Flows</h1>
+  <p class="brand-sub" id="tagline"></p>
+  <div class="legend" id="legend"></div>
+  <div class="nav-links">
+    <a href="./roadmap.html">Roadmap</a>
+    <a href="./SPECS.md">Specs</a>
+    <a href="./ARCHITECTURE.md">Architecture doc</a>
+  </div>
+</header>
+
+<div class="shell">
+  <div class="canvas-wrap">
+    <div class="canvas" id="canvas">
+      <svg class="edges" id="edges" width="1480" height="820" viewBox="0 0 1480 820" preserveAspectRatio="none"></svg>
+    </div>
+  </div>
+  <aside class="side">
+    <h2>Flows</h2>
+    <div class="flows" id="flows"></div>
+    <button class="clear-btn" id="clear">Clear selection</button>
+    <h2 style="margin-top: 24px;">Steps</h2>
+    <div id="steps"><div class="steps-empty">Pick a flow on the left to highlight the path through the diagram and see what gets passed at each step.</div></div>
+  </aside>
+</div>
+
+<footer>
+  <span>axon-explorer / architecture.json · v0.1.0-draft · working name</span>
+  <span>actors → client → sdk → api → indexer → data → chain → external</span>
+</footer>
+
+<script type="application/json" id="arch-data">{
+  "$schema": "https://axon-explorer.dev/schemas/architecture/v1.json",
+  "project": {
+    "name": "Axon Explorer",
+    "tagline": "A real-time, developer-first EVM blockchain explorer. The axon between chain signals and your code.",
+    "version": "0.1.0-draft",
+    "status": "design",
+    "description": "Axon Explorer is a modern EVM blockchain explorer built around two pillars: a real-time decoded event stream that transmits chain activity to subscribers as it happens, and a first-class TypeScript SDK that makes every piece of indexed data trivially accessible to other developers. The name \"axon\" refers to the part of a neuron that transmits signals to other cells — which is structurally what this explorer does for blockchain data. v1 ships Ethereum mainnet support with an EVM-agnostic indexer architecture. v2 adds mempool ingestion and historical state replay via archive nodes — both are architecturally accounted for in v1's design but not implemented.",
+    "primary_chain": "ethereum",
+    "compatible_chains": [
+      "ethereum",
+      "base",
+      "optimism",
+      "arbitrum",
+      "polygon",
+      "linea",
+      "scroll",
+      "zkSync",
+      "bnb"
+    ]
+  },
+  "categories": [
+    {
+      "id": "actor",
+      "label": "Actors",
+      "color": "#f472b6",
+      "description": "Humans or external systems that interact with Axon Explorer."
+    },
+    {
+      "id": "client",
+      "label": "Client surfaces",
+      "color": "#c4b5fd",
+      "description": "Frontend surfaces (Next.js web app, SDK consumers)."
+    },
+    {
+      "id": "sdk",
+      "label": "SDK",
+      "color": "#a5b4fc",
+      "description": "TypeScript SDK published to npm. The public contract between Axon Explorer and the developer ecosystem."
+    },
+    {
+      "id": "api",
+      "label": "API layer",
+      "color": "#7dd3fc",
+      "description": "Public REST + WebSocket service. Read-only against the indexer's database."
+    },
+    {
+      "id": "indexer",
+      "label": "Indexer (Rust)",
+      "color": "#fcd34d",
+      "description": "Async Rust service that ingests, decodes, stores, and fans out chain data."
+    },
+    {
+      "id": "data",
+      "label": "Data stores",
+      "color": "#6ee7b7",
+      "description": "Persistent storage and cache."
+    },
+    {
+      "id": "chain",
+      "label": "On-chain sources",
+      "color": "#67e8f9",
+      "description": "EVM chains Axon Explorer indexes."
+    },
+    {
+      "id": "external",
+      "label": "External services",
+      "color": "#cbd5e1",
+      "description": "Third-party infrastructure Axon Explorer depends on."
+    }
+  ],
+  "components": [
+    {
+      "id": "explorer_user",
+      "category": "actor",
+      "label": "Explorer user",
+      "subtitle": "browser",
+      "description": "Anyone using the Axon Explorer web app to inspect chain activity."
+    },
+    {
+      "id": "sdk_developer",
+      "category": "actor",
+      "label": "SDK developer",
+      "subtitle": "third-party builder",
+      "description": "Developer building their own product on top of Axon Explorer's SDK."
+    },
+    {
+      "id": "web_app",
+      "category": "client",
+      "label": "Web app",
+      "subtitle": "Next.js 14, App Router",
+      "description": "Address pages, transaction pages, contract pages, live event stream view. Also hosts the user portal (SIWE sign-in, API key management, usage stats). SSR for initial paint, WebSocket for live updates."
+    },
+    {
+      "id": "live_stream_ui",
+      "category": "client",
+      "label": "Live stream view",
+      "subtitle": "WebSocket consumer",
+      "description": "The marquee UI: a continuously updating feed of decoded events, filterable by address, contract, event type."
+    },
+    {
+      "id": "third_party_app",
+      "category": "client",
+      "label": "Third-party app",
+      "subtitle": "SDK consumer",
+      "description": "Any app built by an SDK developer that consumes Axon Explorer data."
+    },
+    {
+      "id": "ts_sdk",
+      "category": "sdk",
+      "label": "@axon/sdk",
+      "subtitle": "TypeScript, npm",
+      "description": "Typed client for REST and WebSocket. Methods for events, transactions, addresses, contracts. Supports two subscription filter shapes (by contract, by participating address). v2-ready types for mempool and historical state are defined but not yet returned. Auth-agnostic (optional apiKey)."
+    },
+    {
+      "id": "rest_api",
+      "category": "api",
+      "label": "REST API",
+      "subtitle": "Hono, TypeScript",
+      "description": "Read endpoints: events, transactions, blocks, addresses, contracts. Paginated, filterable, cacheable."
+    },
+    {
+      "id": "ws_api",
+      "category": "api",
+      "label": "WebSocket API",
+      "subtitle": "live subscriptions",
+      "description": "Client subscriptions with per-connection filter sets. Server fan-out from indexer event bus. Reconnect-with-cursor protocol."
+    },
+    {
+      "id": "redis_cache",
+      "category": "api",
+      "label": "Cache + pubsub",
+      "subtitle": "Redis",
+      "description": "Hot endpoint cache for the REST API; pubsub bus between the indexer and the WebSocket API for fan-out."
+    },
+    {
+      "id": "block_follower",
+      "category": "indexer",
+      "label": "Block follower",
+      "subtitle": "head sync",
+      "description": "Subscribes to newHeads via WebSocket. Detects reorgs, emits rewind events."
+    },
+    {
+      "id": "backfill_worker",
+      "category": "indexer",
+      "label": "Backfill worker",
+      "subtitle": "historical sync",
+      "description": "Chews through historical block ranges in parallel at cold start."
+    },
+    {
+      "id": "event_decoder",
+      "category": "indexer",
+      "label": "Event decoder",
+      "subtitle": "ABI-based",
+      "description": "Decodes raw logs into typed events using stored ABIs. Falls back to 4byte.directory for unknown selectors."
+    },
+    {
+      "id": "ingestion_bus",
+      "category": "indexer",
+      "label": "Ingestion bus",
+      "subtitle": "tokio channels",
+      "description": "In-process event bus. v1 has one source (confirmed blocks); the trait is designed to accept additional sources (pending txs, replay, etc.) without rework."
+    },
+    {
+      "id": "db_writer",
+      "category": "indexer",
+      "label": "DB writer",
+      "subtitle": "batched inserts",
+      "description": "Consumes from the ingestion bus, writes batched inserts to Postgres with backpressure."
+    },
+    {
+      "id": "fanout_publisher",
+      "category": "indexer",
+      "label": "Fan-out publisher",
+      "subtitle": "Redis pub/sub",
+      "description": "Publishes decoded events to Redis pub/sub for the WebSocket API to fan out to connected clients."
+    },
+    {
+      "id": "postgres",
+      "category": "data",
+      "label": "Postgres + Timescale",
+      "subtitle": "primary store",
+      "description": "Hypertables for events, transactions, blocks. Regular tables for contracts (with ABI and storage layout), addresses, labels. Status enum on events allows future pending/finalized states without schema migration."
+    },
+    {
+      "id": "eth_mainnet",
+      "category": "chain",
+      "label": "Ethereum mainnet",
+      "subtitle": "v1 primary",
+      "description": "The v1 deployment target. Chosen for demo prestige and ecosystem reach."
+    },
+    {
+      "id": "other_evm",
+      "category": "chain",
+      "label": "Other EVM chains",
+      "subtitle": "config-deployable",
+      "description": "Same codebase, different env config. Each chain runs as an independent Axon Explorer instance (Blockscout-style).",
+      "status": "compatible"
+    },
+    {
+      "id": "rpc_primary",
+      "category": "external",
+      "label": "Primary RPC",
+      "subtitle": "Alchemy / QuickNode",
+      "description": "WebSocket for newHeads + logs; HTTP for backfill range queries."
+    },
+    {
+      "id": "rpc_fallback",
+      "category": "external",
+      "label": "Fallback RPC",
+      "subtitle": "secondary provider",
+      "description": "Failover when the primary degrades or rate-limits."
+    },
+    {
+      "id": "fourbyte",
+      "category": "external",
+      "label": "4byte.directory",
+      "subtitle": "selector lookup",
+      "description": "Public function/event signature database. Used as fallback when an ABI is unavailable for a contract."
+    },
+    {
+      "id": "npm_registry",
+      "category": "external",
+      "label": "npm registry",
+      "subtitle": "SDK distribution",
+      "description": "Where @axon/sdk is published. Versioned releases consumed by third-party apps."
+    }
+  ],
+  "flows": [
+    {
+      "id": "live_event_stream",
+      "label": "Live event stream (marquee flow)",
+      "summary": "An event lands in an Ethereum block, gets decoded by the indexer, and arrives in a subscribed client's browser in under a second.",
+      "highlight": [
+        "eth_mainnet",
+        "rpc_primary",
+        "block_follower",
+        "event_decoder",
+        "ingestion_bus",
+        "db_writer",
+        "fanout_publisher",
+        "postgres",
+        "redis_cache",
+        "ws_api",
+        "live_stream_ui",
+        "web_app",
+        "explorer_user"
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "from": "eth_mainnet",
+          "to": "rpc_primary",
+          "label": "new block produced"
+        },
+        {
+          "n": 2,
+          "from": "rpc_primary",
+          "to": "block_follower",
+          "label": "newHeads notification (WebSocket)"
+        },
+        {
+          "n": 3,
+          "from": "block_follower",
+          "to": "rpc_primary",
+          "label": "eth_getLogs for the block"
+        },
+        {
+          "n": 4,
+          "from": "block_follower",
+          "to": "event_decoder",
+          "label": "raw logs + tx context"
+        },
+        {
+          "n": 5,
+          "from": "event_decoder",
+          "to": "ingestion_bus",
+          "label": "decoded events (typed)"
+        },
+        {
+          "n": 6,
+          "from": "ingestion_bus",
+          "to": "db_writer",
+          "label": "batch for storage"
+        },
+        {
+          "n": 7,
+          "from": "db_writer",
+          "to": "postgres",
+          "label": "INSERT into events hypertable"
+        },
+        {
+          "n": 8,
+          "from": "ingestion_bus",
+          "to": "fanout_publisher",
+          "label": "broadcast to subscribers"
+        },
+        {
+          "n": 9,
+          "from": "fanout_publisher",
+          "to": "redis_cache",
+          "label": "PUBLISH events channel"
+        },
+        {
+          "n": 10,
+          "from": "redis_cache",
+          "to": "ws_api",
+          "label": "SUBSCRIBE delivery"
+        },
+        {
+          "n": 11,
+          "from": "ws_api",
+          "to": "live_stream_ui",
+          "label": "filtered events over WebSocket"
+        },
+        {
+          "n": 12,
+          "from": "live_stream_ui",
+          "to": "explorer_user",
+          "label": "event appears in the live feed"
+        }
+      ]
+    },
+    {
+      "id": "sdk_query",
+      "label": "Third-party app queries via SDK",
+      "summary": "An external developer's app uses @axon/sdk to fetch chain data without building their own indexer.",
+      "highlight": [
+        "sdk_developer",
+        "third_party_app",
+        "ts_sdk",
+        "rest_api",
+        "redis_cache",
+        "postgres",
+        "npm_registry"
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "from": "sdk_developer",
+          "to": "npm_registry",
+          "label": "npm install @axon/sdk"
+        },
+        {
+          "n": 2,
+          "from": "third_party_app",
+          "to": "ts_sdk",
+          "label": "client.events.list({ address, eventName })"
+        },
+        {
+          "n": 3,
+          "from": "ts_sdk",
+          "to": "rest_api",
+          "label": "GET /events?address=...&event=..."
+        },
+        {
+          "n": 4,
+          "from": "rest_api",
+          "to": "redis_cache",
+          "label": "cache lookup"
+        },
+        {
+          "n": 5,
+          "from": "rest_api",
+          "to": "postgres",
+          "label": "SELECT on cache miss"
+        },
+        {
+          "n": 6,
+          "from": "rest_api",
+          "to": "ts_sdk",
+          "label": "typed JSON response"
+        },
+        {
+          "n": 7,
+          "from": "ts_sdk",
+          "to": "third_party_app",
+          "label": "typed event array"
+        }
+      ]
+    },
+    {
+      "id": "sdk_subscribe",
+      "label": "Third-party app subscribes to live events",
+      "summary": "The SDK exposes the same WebSocket stream that powers Axon Explorer's own UI, so third-party apps can build real-time features on top.",
+      "highlight": [
+        "third_party_app",
+        "ts_sdk",
+        "ws_api",
+        "redis_cache",
+        "fanout_publisher",
+        "ingestion_bus"
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "from": "third_party_app",
+          "to": "ts_sdk",
+          "label": "client.events.subscribe({ address }, onEvent)"
+        },
+        {
+          "n": 2,
+          "from": "ts_sdk",
+          "to": "ws_api",
+          "label": "open WebSocket, send subscribe frame"
+        },
+        {
+          "n": 3,
+          "from": "ws_api",
+          "to": "redis_cache",
+          "label": "SUBSCRIBE to relevant pub/sub channels"
+        },
+        {
+          "n": 4,
+          "from": "ingestion_bus",
+          "to": "fanout_publisher",
+          "label": "new event flows through (steady-state)"
+        },
+        {
+          "n": 5,
+          "from": "fanout_publisher",
+          "to": "redis_cache",
+          "label": "PUBLISH"
+        },
+        {
+          "n": 6,
+          "from": "redis_cache",
+          "to": "ws_api",
+          "label": "delivery"
+        },
+        {
+          "n": 7,
+          "from": "ws_api",
+          "to": "ts_sdk",
+          "label": "filtered event frame"
+        },
+        {
+          "n": 8,
+          "from": "ts_sdk",
+          "to": "third_party_app",
+          "label": "onEvent callback fires"
+        }
+      ]
+    },
+    {
+      "id": "explorer_browse",
+      "label": "User browses an address page",
+      "summary": "Standard explorer read path: a user lands on an address page, the API serves cached or fresh data from the indexer.",
+      "highlight": [
+        "explorer_user",
+        "web_app",
+        "rest_api",
+        "redis_cache",
+        "postgres"
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "from": "explorer_user",
+          "to": "web_app",
+          "label": "GET /address/0xABC"
+        },
+        {
+          "n": 2,
+          "from": "web_app",
+          "to": "rest_api",
+          "label": "fetch summary, txs, events"
+        },
+        {
+          "n": 3,
+          "from": "rest_api",
+          "to": "redis_cache",
+          "label": "cache lookup"
+        },
+        {
+          "n": 4,
+          "from": "rest_api",
+          "to": "postgres",
+          "label": "SELECT on cache miss"
+        },
+        {
+          "n": 5,
+          "from": "rest_api",
+          "to": "web_app",
+          "label": "JSON response"
+        },
+        {
+          "n": 6,
+          "from": "web_app",
+          "to": "explorer_user",
+          "label": "rendered page"
+        }
+      ]
+    },
+    {
+      "id": "backfill",
+      "label": "Indexer cold-start backfill",
+      "summary": "On first deployment or after recovery, the indexer scans historical blocks in parallel batches.",
+      "highlight": [
+        "backfill_worker",
+        "rpc_primary",
+        "rpc_fallback",
+        "event_decoder",
+        "ingestion_bus",
+        "db_writer",
+        "postgres"
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "from": "backfill_worker",
+          "to": "rpc_primary",
+          "label": "eth_getLogs over range [start, end]"
+        },
+        {
+          "n": 2,
+          "from": "rpc_primary",
+          "to": "rpc_fallback",
+          "label": "failover on rate-limit"
+        },
+        {
+          "n": 3,
+          "from": "backfill_worker",
+          "to": "event_decoder",
+          "label": "raw logs"
+        },
+        {
+          "n": 4,
+          "from": "event_decoder",
+          "to": "ingestion_bus",
+          "label": "decoded events"
+        },
+        {
+          "n": 5,
+          "from": "ingestion_bus",
+          "to": "db_writer",
+          "label": "batched events"
+        },
+        {
+          "n": 6,
+          "from": "db_writer",
+          "to": "postgres",
+          "label": "COPY-style bulk insert"
+        }
+      ]
+    },
+    {
+      "id": "abi_fallback",
+      "label": "Decoding an unknown contract (selector fallback)",
+      "summary": "When an event comes from a contract whose ABI we don't have, the decoder falls back to public selector databases so users still see something meaningful.",
+      "highlight": [
+        "event_decoder",
+        "postgres",
+        "fourbyte"
+      ],
+      "steps": [
+        {
+          "n": 1,
+          "from": "event_decoder",
+          "to": "postgres",
+          "label": "look up ABI for contract"
+        },
+        {
+          "n": 2,
+          "from": "postgres",
+          "to": "event_decoder",
+          "label": "no ABI found"
+        },
+        {
+          "n": 3,
+          "from": "event_decoder",
+          "to": "fourbyte",
+          "label": "look up event signature by topic hash"
+        },
+        {
+          "n": 4,
+          "from": "fourbyte",
+          "to": "event_decoder",
+          "label": "best-guess signature"
+        },
+        {
+          "n": 5,
+          "from": "event_decoder",
+          "to": "postgres",
+          "label": "store decoded event with low-confidence flag"
+        }
+      ]
+    }
+  ],
+  "design_invariants": [
+    "The indexer is the only writer to Postgres. The API is read-only against the database; mutating operations only happen via on-chain transactions observed by the indexer.",
+    "All decoded events flow through one in-process ingestion bus. v1 has one source (confirmed blocks); the bus is designed to accept additional sources (mempool, replay) in v2 without restructuring.",
+    "The WebSocket protocol carries a `status` field on every event from day one. v1 only sends `confirmed`. v2 will send `pending` and `finalized` over the same wire format.",
+    "The SDK is the public contract. Types for v2 features (PendingTransaction, HistoricalState) exist in v1; the methods that would return them are defined but throw NotImplementedError until v2.",
+    "One deployment = one chain. Same codebase, separate instances per chain (Blockscout-style). Cross-chain unification is not a v1 or v2 concern.",
+    "Verified contracts store both ABI and storage layout from day one, even though v1 only uses the ABI. This unblocks v2 historical state decoding without re-verification.",
+    "Reorg handling is a first-class indexer concern: the block follower emits rewind events that downstream consumers must handle. v1 implements this for confirmed events; v2 mempool ingestion will use the same primitive."
+  ],
+  "v2_features": [
+    {
+      "id": "mempool",
+      "label": "Mempool ingestion",
+      "summary": "Subscribe to pending transactions, decode them, track their lifecycle (pending → confirmed/dropped), expose via the existing WebSocket protocol.",
+      "approach": "eth_subscribe(newPendingTransactions, includeTransactions=true) on a paid RPC tier. New ingestion source registered on the existing ingestion bus. Separate pending_transactions table with short TTL (purged after ~5 minutes or on confirmation). Lifecycle resolver cross-references against newly confirmed blocks.",
+      "v1_hooks": [
+        "status enum on events table",
+        "status filter in WebSocket protocol",
+        "PendingTransaction type in SDK",
+        "ingestion bus designed for multiple sources"
+      ],
+      "honest_limitations": [
+        "Coverage is RPC-provider-dependent (private order flow, MEV-Boost bundles invisible)",
+        "L2 sequencer mempools are too ephemeral to be interesting (feature-flagged off per chain)",
+        "Requires paid RPC tier (~$50/mo minimum)"
+      ]
+    },
+    {
+      "id": "replay_state",
+      "label": "Replay state from block N",
+      "summary": "Query a contract's storage at any historical block, return it decoded against the contract's storage layout. Powered by archive node RPC with caching, decoding, range queries, and a time-travel UI.",
+      "approach": "Archive RPC (Alchemy Growth tier or equivalent) for eth_call/eth_getStorageAt with blockTag. SDK exposes getStorageAt, callAt, and getDecodedState. The decoded variant uses the stored storage layout (Solidity compiler output) to turn raw 32-byte slots into typed state. Redis-backed eternal cache (historical state never changes). Range queries fetch in parallel with rate limiting. UI adds a time-travel slider to contract pages.",
+      "v1_hooks": [
+        "storage_layout column on contracts table",
+        "verified-contract flow captures and stores layout from day one",
+        "SDK exposes getStorageAt/callAt/getDecodedState methods (throw NotImplementedError in v1)"
+      ],
+      "honest_limitations": [
+        "Thin wrapper on archive RPC — the value is in caching, decoding, and presentation, not in the historical data itself",
+        "Cost scales with usage (each archive call hits paid quota)",
+        "Storage layouts only available for verified contracts",
+        "debug_traceCall not universally supported across providers"
+      ]
+    }
+  ],
+  "roadmap": {
+    "v1": [
+      "Rust indexer for Ethereum mainnet (block follower + backfill + event decoder + db writer)",
+      "Postgres + Timescale schema with status enum + storage_layout column (forward-compatible with v2)",
+      "REST API in TypeScript (Hono) with modular auth (none / api_keys / custom)",
+      "WebSocket API with reconnect-with-cursor protocol; two subscription filter shapes (by contract, by address)",
+      "@axon/sdk published to npm (typed REST + WebSocket client, auth-agnostic)",
+      "Next.js frontend (address, tx, contract, block pages + live stream view + user portal for SIWE sign-in and API key management)",
+      "Self-hostable via single Docker Compose file; reference instance deployed at axon-explorer.poldo.pro"
+    ],
+    "v2_independent": [
+      "Mempool ingestion (feature-flagged per chain)",
+      "Replay state from block N (archive-RPC-backed)"
+    ]
+  }
+}</script>
+<script>
+const DATA = JSON.parse(document.getElementById('arch-data').textContent);
+
+const FLOW_COLORS = {
+  live_event_stream: '#fcd34d',
+  sdk_query:         '#a5b4fc',
+  sdk_subscribe:     '#c4b5fd',
+  explorer_browse:   '#7dd3fc',
+  backfill:          '#6ee7b7',
+  abi_fallback:      '#f472b6'
+};
+
+const W = 1480, H = 820;
+const COLS = DATA.categories.length;
+const COL_LEFT = 100, COL_RIGHT = W - 100;
+const COL_X = Array.from({length: COLS}, (_, i) => COL_LEFT + (COL_RIGHT - COL_LEFT) * (i / (COLS - 1)));
+
+const ROWS = {
+  explorer_user: 0, sdk_developer: 1,
+  web_app: 0, live_stream_ui: 1, third_party_app: 2,
+  ts_sdk: 1,
+  rest_api: 0, ws_api: 1, redis_cache: 2,
+  block_follower: 0, backfill_worker: 1, event_decoder: 2, ingestion_bus: 3, db_writer: 4, fanout_publisher: 5,
+  postgres: 1.5,
+  eth_mainnet: 0.5, other_evm: 1.5,
+  rpc_primary: 0, rpc_fallback: 1, fourbyte: 2, npm_registry: 3
+};
+const ROW_GAP = 102;
+
+function nodePosition(compId, catId) {
+  const colIdx = DATA.categories.findIndex(c => c.id === catId);
+  const x = COL_X[colIdx];
+  const row = ROWS[compId] ?? 0;
+  const rowsInCol = DATA.components.filter(c => c.category === catId).map(c => ROWS[c.id] ?? 0);
+  const maxRow = Math.max(...rowsInCol);
+  const colHeight = maxRow * ROW_GAP;
+  const colTop = (H - 40 - colHeight) / 2 + 30;
+  return { x, y: colTop + row * ROW_GAP };
+}
+const POS = {}; DATA.components.forEach(c => POS[c.id] = nodePosition(c.id, c.category));
+const CAT_COLOR = {}; DATA.categories.forEach(c => CAT_COLOR[c.id] = c.color);
+const COMP_CAT = {}; DATA.components.forEach(c => COMP_CAT[c.id] = c.category);
+
+document.getElementById('tagline').textContent = DATA.project.tagline;
+const legend = document.getElementById('legend');
+DATA.categories.forEach(c => {
+  const el = document.createElement('div');
+  el.className = 'legend-item';
+  el.innerHTML = '<span class="legend-dot" style="background:' + c.color + '"></span>' + c.label;
+  legend.appendChild(el);
+});
+
+const canvas = document.getElementById('canvas');
+DATA.categories.forEach((cat, i) => {
+  const x = COL_X[i];
+  const head = document.createElement('div');
+  head.className = 'col-header'; head.style.left = x + 'px';
+  head.innerHTML = '<span class="col-header-dot" style="background:' + cat.color + '"></span>' + cat.label;
+  canvas.appendChild(head);
+  const guide = document.createElement('div');
+  guide.className = 'col-guide'; guide.style.left = x + 'px';
+  canvas.appendChild(guide);
+});
+
+DATA.components.forEach(c => {
+  const cat = DATA.categories.find(k => k.id === c.category);
+  const { x, y } = POS[c.id];
+  const node = document.createElement('div');
+  node.className = 'node'; node.dataset.id = c.id;
+  if (c.status) node.dataset.status = c.status;
+  node.style.left = x + 'px'; node.style.top = y + 'px';
+  node.style.setProperty('--cat', cat.color);
+  node.innerHTML = '<div class="node-label">' + c.label + '</div><div class="node-subtitle">' + (c.subtitle || '') + '</div>';
+  node.title = c.description;
+  canvas.appendChild(node);
+});
+
+const edgesSvg = document.getElementById('edges');
+const edgeMap = new Map();
+function makeCurve(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const sign = Math.sign(dx) || 1;
+  if (Math.abs(dx) < 20) {
+    const off = 70 * (dy >= 0 ? 1 : -1);
+    return 'M ' + a.x + ' ' + a.y + ' C ' + (a.x + off) + ' ' + a.y + ', ' + (b.x + off) + ' ' + b.y + ', ' + b.x + ' ' + b.y;
+  }
+  const s = Math.min(Math.abs(dx) * 0.55, 180);
+  return 'M ' + a.x + ' ' + a.y + ' C ' + (a.x + s * sign) + ' ' + a.y + ', ' + (b.x - s * sign) + ' ' + b.y + ', ' + b.x + ' ' + b.y;
+}
+DATA.flows.forEach(flow => {
+  flow.steps.forEach(step => {
+    if (step.from === step.to) return;
+    if (!POS[step.from] || !POS[step.to]) return;
+    const key = step.from + '→' + step.to;
+    if (edgeMap.has(key)) return;
+    const a = POS[step.from], b = POS[step.to];
+    const path = makeCurve(a, b);
+    const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    pathEl.setAttribute('d', path);
+    pathEl.setAttribute('class', 'edge-path');
+    pathEl.dataset.from = step.from;
+    pathEl.dataset.to = step.to;
+    pathEl.style.stroke = CAT_COLOR[COMP_CAT[step.from]];
+    edgesSvg.appendChild(pathEl);
+    edgeMap.set(key, { from: step.from, to: step.to, pathEl });
+  });
+});
+
+function pointAlongPath(pathEl, t) { return pathEl.getPointAtLength(pathEl.getTotalLength() * t); }
+
+const flowsEl = document.getElementById('flows');
+DATA.flows.forEach(f => {
+  const color = FLOW_COLORS[f.id] || '#7dd3fc';
+  const btn = document.createElement('button');
+  btn.className = 'flow-btn'; btn.dataset.flow = f.id;
+  btn.style.setProperty('--flow-color', color);
+  btn.innerHTML = '<span class="flow-label"><span class="flow-dot"></span>' + f.label + '</span><span class="flow-summary">' + f.summary + '</span>';
+  btn.addEventListener('click', () => selectFlow(f.id));
+  flowsEl.appendChild(btn);
+});
+
+const stepsEl = document.getElementById('steps');
+const emptyHTML = '<div class="steps-empty">Pick a flow on the left to highlight the path through the diagram and see what gets passed at each step.</div>';
+
+const markerLayer = document.createElement('div');
+markerLayer.style.position = 'absolute';
+markerLayer.style.inset = '0';
+markerLayer.style.pointerEvents = 'none';
+canvas.appendChild(markerLayer);
+function clearMarkers() { markerLayer.innerHTML = ''; }
+
+function selectFlow(id) {
+  const color = FLOW_COLORS[id] || '#7dd3fc';
+  document.body.classList.add('has-flow');
+  document.body.style.setProperty('--flow-color', color);
+  stepsEl.classList.add('has-flow');
+  stepsEl.style.setProperty('--flow-color', color);
+  document.querySelectorAll('.flow-btn').forEach(b => b.classList.toggle('active', b.dataset.flow === id));
+  const flow = DATA.flows.find(f => f.id === id);
+  if (!flow) return;
+  document.querySelectorAll('.node').forEach(n => {
+    const inFlow = flow.highlight.indexOf(n.dataset.id) !== -1;
+    n.classList.toggle('in-flow', inFlow);
+    if (inFlow) n.style.setProperty('--flow-color', color);
+  });
+  document.querySelectorAll('.edge-path').forEach(p => {
+    p.classList.remove('in-flow');
+    p.style.stroke = CAT_COLOR[COMP_CAT[p.dataset.from]];
+  });
+  clearMarkers();
+  flow.steps.forEach((step, i) => {
+    if (step.from === step.to) return;
+    const edge = edgeMap.get(step.from + '→' + step.to);
+    if (!edge) return;
+    edge.pathEl.classList.add('in-flow');
+    edge.pathEl.style.stroke = color;
+    const mid = pointAlongPath(edge.pathEl, 0.5);
+    const marker = document.createElement('div');
+    marker.className = 'step-marker';
+    marker.style.left = mid.x + 'px'; marker.style.top = mid.y + 'px';
+    marker.style.color = color;
+    marker.style.animationDelay = (i * 50) + 'ms';
+    marker.textContent = step.n;
+    markerLayer.appendChild(marker);
+  });
+  stepsEl.innerHTML = '';
+  flow.steps.forEach(s => {
+    const fromC = DATA.components.find(c => c.id === s.from);
+    const toC = DATA.components.find(c => c.id === s.to);
+    const step = document.createElement('div');
+    step.className = 'step';
+    step.innerHTML = '<div class="step-n">' + String(s.n).padStart(2, '0') + '</div><div><div class="step-route">' + (fromC ? fromC.label : s.from) + ' <span class="step-arrow">→</span> ' + (toC ? toC.label : s.to) + '</div><div class="step-label">' + s.label + '</div></div>';
+    stepsEl.appendChild(step);
+  });
+}
+function clearSelection() {
+  document.body.classList.remove('has-flow');
+  stepsEl.classList.remove('has-flow');
+  document.querySelectorAll('.flow-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.node').forEach(n => n.classList.remove('in-flow'));
+  document.querySelectorAll('.edge-path').forEach(p => {
+    p.classList.remove('in-flow');
+    p.style.stroke = CAT_COLOR[COMP_CAT[p.dataset.from]];
+  });
+  clearMarkers();
+  stepsEl.innerHTML = emptyHTML;
+}
+document.getElementById('clear').addEventListener('click', clearSelection);
+window.addEventListener('load', () => selectFlow('live_event_stream'));
+</script>
+</body>
+</html>
