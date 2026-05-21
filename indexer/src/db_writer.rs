@@ -21,6 +21,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context, Result};
 use sqlx::PgPool;
+use tokio_util::sync::CancellationToken;
 use tracing::{error, info, warn};
 
 use crate::decoded_bus::{DecodedBlockBatch, DecodedBusReceiver, DecodedMessage};
@@ -31,7 +32,18 @@ const FLUSH_INTERVAL: Duration = Duration::from_secs(2);
 const MAX_RETRIES: u32 = 3;
 const INITIAL_BACKOFF: Duration = Duration::from_millis(250);
 
-pub async fn run_db_writer(pool: PgPool, mut decoded_rx: DecodedBusReceiver) -> Result<()> {
+pub async fn run_db_writer(pool: PgPool, decoded_rx: DecodedBusReceiver) -> Result<()> {
+    run_db_writer_with_cancel(pool, decoded_rx, CancellationToken::new()).await
+}
+
+/// Variant that honors a `CancellationToken`. When cancelled, we flush the
+/// buffered events to Postgres and exit. The original signature is kept for
+/// the integration tests which don't need graceful shutdown.
+pub async fn run_db_writer_with_cancel(
+    pool: PgPool,
+    mut decoded_rx: DecodedBusReceiver,
+    cancel: CancellationToken,
+) -> Result<()> {
     info!(
         flush_batch_size = FLUSH_BATCH_SIZE,
         flush_interval_ms = FLUSH_INTERVAL.as_millis() as u64,
@@ -45,7 +57,22 @@ pub async fn run_db_writer(pool: PgPool, mut decoded_rx: DecodedBusReceiver) -> 
         let timeout = FLUSH_INTERVAL
             .checked_sub(last_flush.elapsed())
             .unwrap_or(Duration::from_millis(1));
-        let msg = tokio::time::timeout(timeout, decoded_rx.recv()).await;
+
+        let msg = tokio::select! {
+            biased;
+            _ = cancel.cancelled() => {
+                info!(
+                    buffered = buffer.len(),
+                    "db_writer: shutdown requested, draining buffer"
+                );
+                if !buffer.is_empty() {
+                    flush(&pool, &mut buffer).await?;
+                }
+                info!("db_writer: drained, exiting");
+                return Ok(());
+            }
+            m = tokio::time::timeout(timeout, decoded_rx.recv()) => m,
+        };
 
         match msg {
             Ok(Some(DecodedMessage::Batch(batch))) => {

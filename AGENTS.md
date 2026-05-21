@@ -34,7 +34,7 @@ Violating these is always a bug, even if a human asks you to.
 
 1. **The indexer is the only writer to Postgres.** Do not add database writes to the API or web app. Mutations to indexed state happen only as a result of observing on-chain events.
 2. **All decoded events flow through one ingestion bus in the indexer.** Do not bypass the bus by writing directly from the block follower or backfill worker to the database.
-3. **The SDK is the public contract.** Changes to its public types are breaking changes and require a major version bump and consumer updates across `api/` and `web/`.
+3. **The API's Zod schemas are the single source of truth for data shapes.** Inferred TypeScript types are exported from `axon-explorer-api/types`; the SDK re-exports them so its public surface stays the contract consumers see. Changing a schema (or the SDK's re-exports) is a breaking change and requires a major version bump and consumer updates across `web/` and any downstream SDK users.
 4. **v2-preview methods throw `NotImplementedError` in v1.** Do not delete them. Do not implement them unless explicitly asked. They exist so v2 ships additively, not as a breaking SDK release.
 5. **Reorg handling is first-class.** The block follower emits rewind events; downstream consumers must handle them. Do not paper over reorgs by silently retrying.
 6. **`status` enum on events is `confirmed` in v1.** Reserved values (`pending`, `dropped`, `finalized`) are for v2. Do not change the enum.
@@ -103,7 +103,7 @@ When asked to add or modify code:
 
 - Do not restructure the monorepo. The layout is in `docs/MONOREPO.md` and is settled.
 - Do not introduce Turborepo, Nx, Lerna, or any other monorepo orchestrator. `pnpm -r` is sufficient.
-- Do not introduce a shared `types/` or `shared/` package. The SDK owns the public types; the API imports from `@axon/sdk` as a workspace dep. One direction only.
+- Do not introduce a shared `types/` or `shared/` package. The API's Zod schemas define the public shapes; the SDK consumes them via the `axon-explorer-api/types` entry point. One direction only (`api` → `sdk` → `web`).
 - Do not switch frameworks. Hono is the API framework. Next.js is the frontend. alloy + tokio + sqlx is the indexer stack.
 - Do not add ORM layers. The indexer uses `sqlx` with compile-time-checked queries. The API uses `pg` directly. No Prisma, no Drizzle, no Diesel.
 - Do not generate placeholder content that pretends to be functional ("// TODO: implement" is fine; faking a return value that looks real is not).

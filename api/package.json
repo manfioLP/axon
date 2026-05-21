@@ -7,6 +7,16 @@
   "author": "Leo Manfio",
   "type": "module",
   "main": "dist/index.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./types": {
+      "types": "./dist/types/public.d.ts",
+      "import": "./dist/types/public.js"
+    }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsx watch src/index.ts",
@@ -16,8 +26,10 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@axon/sdk": "workspace:*",
     "@hono/node-server": "1.13.2",
+    "@hono/node-ws": "1.0.5",
+    "@hono/zod-openapi": "0.16.4",
+    "@scalar/hono-api-reference": "0.5.158",
     "dotenv": "16.4.5",
     "hono": "4.6.5",
     "ioredis": "5.4.1",
@@ -29,6 +41,7 @@
     "@types/pg": "8.11.10",
     "tsx": "4.19.1",
     "typescript": "5.6.3",
-    "vitest": "2.1.2"
+    "vitest": "2.1.2",
+    "ws": "^8.20.1"
   }
 }

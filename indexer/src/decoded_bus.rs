@@ -54,6 +54,15 @@ impl DecodedBus {
     pub async fn send(&self, message: DecodedMessage) -> Result<(), BusError> {
         self.tx.send(message).await.map_err(|_| BusError::Closed)
     }
+
+    /// Non-blocking send. Returns the message back on failure so the caller
+    /// can decide whether to drop it or surface the backpressure.
+    pub fn try_send(
+        &self,
+        message: DecodedMessage,
+    ) -> Result<(), mpsc::error::TrySendError<DecodedMessage>> {
+        self.tx.try_send(message)
+    }
 }
 
 impl DecodedBusReceiver {

@@ -40,6 +40,8 @@ futures-util = "0.3"
 dashmap = "6.1"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 hex = "0.4"
+redis = { version = "0.27", features = ["tokio-comp"] }
+tokio-util = { version = "0.7", features = ["rt"] }
 
 [lints]
 workspace = true

@@ -1,10 +1,5 @@
 import { NotImplementedError } from './errors.js';
-import type {
-  AddressFilter,
-  ContractFilter,
-  EventHandler,
-  Subscription,
-} from './subscriptions.js';
+import type { AddressFilter, ContractFilter, EventHandler, Subscription } from './subscriptions.js';
 import type {
   Address,
   Contract,

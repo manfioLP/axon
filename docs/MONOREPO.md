@@ -88,11 +88,11 @@ packages:
   - 'web'
 ```
 
-The web app and the API both depend on `@axon/sdk` as a workspace dependency. The SDK is the single source of truth for the public API types.
+The web app depends on `@axon/sdk`. The SDK re-exports inferred types from `axon-explorer-api/types`, which is the entry point for the inferred TypeScript types coming out of the API's Zod schemas. The API's schemas are the single source of truth — change a schema, the SDK type follows automatically, no drift possible.
 
 **Dependency direction (strict):**
-- `sdk` depends on nothing internal
-- `api` depends on `@axon/sdk` (for response types)
+- `api` depends on nothing internal (its Zod schemas are the source of truth)
+- `sdk` depends on `axon-explorer-api` (for inferred types via the `axon-explorer-api/types` entry)
 - `web` depends on `@axon/sdk` (for everything the frontend queries)
 - No circular dependencies
 

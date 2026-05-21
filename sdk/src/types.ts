@@ -1,55 +1,27 @@
-export type EventStatus = 'confirmed' | 'pending' | 'dropped' | 'finalized';
+// Public types for `@axon/sdk`.
+//
+// The API's Zod schemas are the single source of truth (see
+// `api/src/schemas/`); inferred TypeScript types are re-exported here so SDK
+// consumers get the same shapes the server validates against. No drift
+// possible: change a schema in the API, the SDK type follows automatically.
+//
+// v2-preview types (PendingTransaction, HistoricalState) live here directly
+// for now — those endpoints aren't on the API yet, so there's no schema to
+// infer from. They will move to the API once v2 lands.
 
-export type TransactionStatus = 'confirmed' | 'pending' | 'dropped' | 'finalized';
+export type {
+  Event,
+  EventStatus,
+  Transaction,
+  Block,
+  AddressSummary as Address,
+  Contract,
+  ErrorResponse,
+} from 'axon-explorer-api/types';
 
 export type DecodeConfidence = 100 | 50 | 0;
 
-export interface Event {
-  chainId: number;
-  blockNumber: number;
-  blockTimestamp: string;
-  transactionHash: string;
-  logIndex: number;
-  contractAddress: string;
-  eventName: string | null;
-  params: Record<string, unknown>;
-  status: EventStatus;
-  decodeConfidence: DecodeConfidence;
-}
-
-export interface Transaction {
-  chainId: number;
-  hash: string;
-  blockNumber: number;
-  blockTimestamp: string;
-  transactionIndex: number;
-  from: string;
-  to: string | null;
-  value: string;
-  gasUsed: string;
-  gasPrice: string;
-  status: TransactionStatus;
-  input: string;
-}
-
-export interface Address {
-  chainId: number;
-  address: string;
-  ensName: string | null;
-  label: string | null;
-  isContract: boolean;
-}
-
-export interface Contract {
-  chainId: number;
-  address: string;
-  bytecodeHash: string | null;
-  abi: unknown | null;
-  sourceCode: string | null;
-  compilerVersion: string | null;
-  storageLayout: unknown | null;
-  verifiedAt: string | null;
-}
+export type TransactionStatus = 'confirmed' | 'pending' | 'dropped' | 'finalized';
 
 export interface PendingTransaction {
   chainId: number;
