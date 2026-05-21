@@ -57,6 +57,36 @@ export class RestClient {
     throw new AxonError('unreachable');
   }
 
+  async post<T>(path: string, body: unknown): Promise<T> {
+    const url = new URL(this.apiUrl + path);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: { ...this.headers(), 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new AxonError(`request timed out after ${this.timeoutMs}ms: POST ${path}`);
+      }
+      throw new AxonError(
+        `network error on POST ${path}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (res.ok) {
+      return (await res.json()) as T;
+    }
+    await this.throwForResponse(res, path);
+    throw new AxonError('unreachable');
+  }
+
   private headers(): Record<string, string> {
     const h: Record<string, string> = { Accept: 'application/json' };
     if (this.apiKey) h.Authorization = `Bearer ${this.apiKey}`;

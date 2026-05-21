@@ -187,6 +187,27 @@ class ContractsResource {
       before: opts.cursor,
     });
   }
+
+  verifyFromSourcify(address: string): Promise<Contract> {
+    return this.rest.post<Contract>(`/v1/contracts/${address}/verify`, {
+      source: 'sourcify',
+    });
+  }
+
+  verifyManual(
+    address: string,
+    payload: {
+      abi: unknown[];
+      sourceCode?: string;
+      compilerVersion?: string;
+      storageLayout?: unknown;
+    },
+  ): Promise<Contract> {
+    return this.rest.post<Contract>(`/v1/contracts/${address}/verify`, {
+      source: 'manual',
+      ...payload,
+    });
+  }
 }
 
 class MempoolResource {

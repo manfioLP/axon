@@ -32,7 +32,7 @@ If you encounter a question these docs don't answer, make a reasonable choice an
 
 Violating these is always a bug, even if a human asks you to.
 
-1. **The indexer is the only writer to Postgres.** Do not add database writes to the API or web app. Mutations to indexed state happen only as a result of observing on-chain events.
+1. **The indexer is the only writer to indexed state.** Events, transactions, blocks, and addresses are written only by the indexer in response to on-chain observations. The `contracts` table is a shared write target — the indexer seeds well-known ABIs at startup and the API writes user-submitted verifications (Sourcify lookups + manual paste-ins). Do not add any other write paths from the API or web app.
 2. **All decoded events flow through one ingestion bus in the indexer.** Do not bypass the bus by writing directly from the block follower or backfill worker to the database.
 3. **The API's Zod schemas are the single source of truth for data shapes.** Inferred TypeScript types are exported from `axon-explorer-api/types`; the SDK re-exports them so its public surface stays the contract consumers see. Changing a schema (or the SDK's re-exports) is a breaking change and requires a major version bump and consumer updates across `web/` and any downstream SDK users.
 4. **v2-preview methods throw `NotImplementedError` in v1.** Do not delete them. Do not implement them unless explicitly asked. They exist so v2 ships additively, not as a breaking SDK release.

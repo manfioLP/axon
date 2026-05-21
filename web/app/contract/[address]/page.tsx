@@ -1,5 +1,6 @@
 import type { Contract, Event } from '@axon/sdk';
 import { NotFoundError } from '@axon/sdk';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { LiveStream } from '../../../components/LiveStream';
 import { relativeTime } from '../../../lib/format';
@@ -29,9 +30,17 @@ export default async function ContractPage({ params }: PageProps) {
 
   return (
     <section className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="font-mono text-xl font-semibold">Contract</h1>
-        <p className="break-all font-mono text-xs text-neutral-500">{contract.address}</p>
+      <header className="flex flex-wrap items-baseline justify-between gap-3">
+        <div className="space-y-2">
+          <h1 className="font-mono text-xl font-semibold">Contract</h1>
+          <p className="break-all font-mono text-xs text-neutral-500">{contract.address}</p>
+        </div>
+        <Link
+          href={`/contract/${contract.address}/verify`}
+          className="rounded border border-neutral-700 px-3 py-1 font-mono text-xs text-neutral-300 hover:border-neutral-500 hover:text-neutral-100"
+        >
+          {contract.verifiedAt ? 're-verify' : 'verify →'}
+        </Link>
       </header>
 
       <dl className="grid grid-cols-1 gap-x-8 gap-y-2 rounded border border-neutral-800 bg-neutral-950/40 p-4 font-mono text-xs sm:grid-cols-2">

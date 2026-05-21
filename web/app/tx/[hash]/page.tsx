@@ -102,8 +102,8 @@ export default async function TransactionPage({ params }: PageProps) {
         </dl>
       ) : (
         <div className="rounded border border-neutral-800 bg-neutral-950/40 p-4 font-mono text-xs text-neutral-400">
-          Transaction-level metadata isn't indexed yet (deferred from the
-          v1 indexer build). Showing emitted events only.{' '}
+          Transaction-level metadata isn't indexed yet (deferred from the v1 indexer build). Showing
+          emitted events only.{' '}
           {blockNumber && (
             <Link
               href={`/block/${blockNumber}`}
