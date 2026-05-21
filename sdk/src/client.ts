@@ -1,7 +1,9 @@
 import { NotImplementedError } from './errors.js';
+import { RestClient } from './rest.js';
 import type { AddressFilter, ContractFilter, EventHandler, Subscription } from './subscriptions.js';
 import type {
   Address,
+  Block,
   Contract,
   Event,
   HistoricalState,
@@ -9,16 +11,16 @@ import type {
   PendingTransaction,
   Transaction,
 } from './types.js';
+import { WsManager } from './ws.js';
 
 export interface AxonConfig {
   chainId: number;
   apiUrl?: string;
   apiKey?: string;
-  timeout?: number;
-  retries?: number;
+  timeoutMs?: number;
   websocket?: {
     autoReconnect?: boolean;
-    maxReconnectDelay?: number;
+    maxReconnectDelayMs?: number;
   };
 }
 
@@ -31,86 +33,155 @@ export class Axon {
 
   readonly events: EventsResource;
   readonly transactions: TransactionsResource;
+  readonly blocks: BlocksResource;
   readonly addresses: AddressesResource;
   readonly contracts: ContractsResource;
   readonly mempool: MempoolResource;
   readonly state: StateResource;
+
+  private readonly ws: WsManager;
 
   constructor(config: AxonConfig) {
     this.chainId = config.chainId;
     this.apiUrl = config.apiUrl ?? DEFAULT_API_URL;
     this.apiKey = config.apiKey;
 
-    this.events = new EventsResource();
-    this.transactions = new TransactionsResource();
-    this.addresses = new AddressesResource();
-    this.contracts = new ContractsResource();
+    const rest = new RestClient({
+      apiUrl: this.apiUrl,
+      apiKey: this.apiKey,
+      timeoutMs: config.timeoutMs,
+    });
+    this.ws = new WsManager({
+      wsUrl: `${httpToWs(this.apiUrl)}/v1/stream`,
+      apiKey: this.apiKey,
+      autoReconnect: config.websocket?.autoReconnect,
+      maxReconnectDelayMs: config.websocket?.maxReconnectDelayMs,
+    });
+
+    this.events = new EventsResource(rest, this.ws);
+    this.transactions = new TransactionsResource(rest);
+    this.blocks = new BlocksResource(rest);
+    this.addresses = new AddressesResource(rest, this.ws);
+    this.contracts = new ContractsResource(rest);
     this.mempool = new MempoolResource();
     this.state = new StateResource();
   }
+
+  async close(): Promise<void> {
+    this.ws.stop();
+  }
+}
+
+function httpToWs(url: string): string {
+  if (url.startsWith('https://')) return `wss://${url.slice('https://'.length)}`;
+  if (url.startsWith('http://')) return `ws://${url.slice('http://'.length)}`;
+  return url;
 }
 
 interface ListEventsOptions {
   contractAddress?: string;
   address?: string;
   eventName?: string;
-  fromBlock?: number;
-  toBlock?: number;
   limit?: number;
   cursor?: string;
 }
 
 class EventsResource {
-  // TODO: implement
-  async list(_options: ListEventsOptions): Promise<PaginatedResult<Event>> {
-    return { data: [], nextCursor: null };
+  constructor(
+    private readonly rest: RestClient,
+    private readonly ws: WsManager,
+  ) {}
+
+  list(opts: ListEventsOptions = {}): Promise<PaginatedResult<Event>> {
+    return this.rest.get<PaginatedResult<Event>>('/v1/events', {
+      contractAddress: opts.contractAddress,
+      address: opts.address,
+      eventName: opts.eventName,
+      limit: opts.limit,
+      before: opts.cursor,
+    });
   }
 
-  // TODO: implement
-  subscribe(_filter: ContractFilter, _handler: EventHandler): Subscription {
-    return stubSubscription();
+  subscribe(filter: ContractFilter, handler: EventHandler): Subscription {
+    return this.ws.subscribe(filter, handler);
   }
 }
 
 class TransactionsResource {
-  // TODO: implement
-  async get(_hash: string): Promise<Transaction | null> {
-    return null;
+  constructor(private readonly rest: RestClient) {}
+
+  get(hash: string): Promise<Transaction> {
+    return this.rest.get<Transaction>(`/v1/transactions/${hash}`);
+  }
+}
+
+class BlocksResource {
+  constructor(private readonly rest: RestClient) {}
+
+  get(numberOrHash: number | string): Promise<Block> {
+    return this.rest.get<Block>(`/v1/blocks/${numberOrHash}`);
+  }
+
+  list(opts: { limit?: number; cursor?: string } = {}): Promise<PaginatedResult<Block>> {
+    return this.rest.get<PaginatedResult<Block>>('/v1/blocks', {
+      limit: opts.limit,
+      before: opts.cursor,
+    });
   }
 }
 
 class AddressesResource {
-  // TODO: implement
-  async get(_address: string): Promise<Address | null> {
-    return null;
+  constructor(
+    private readonly rest: RestClient,
+    private readonly ws: WsManager,
+  ) {}
+
+  get(address: string): Promise<Address> {
+    return this.rest.get<Address>(`/v1/addresses/${address}`);
   }
 
-  // TODO: implement
-  async events(
-    _address: string,
-    _options?: { limit?: number; cursor?: string },
+  events(
+    address: string,
+    opts: { eventName?: string; limit?: number; cursor?: string } = {},
   ): Promise<PaginatedResult<Event>> {
-    return { data: [], nextCursor: null };
+    return this.rest.get<PaginatedResult<Event>>(`/v1/addresses/${address}/events`, {
+      eventName: opts.eventName,
+      limit: opts.limit,
+      before: opts.cursor,
+    });
   }
 
-  // TODO: implement
-  subscribe(_filter: AddressFilter, _handler: EventHandler): Subscription {
-    return stubSubscription();
+  transactions(
+    address: string,
+    opts: { limit?: number; cursor?: string } = {},
+  ): Promise<PaginatedResult<Transaction>> {
+    return this.rest.get<PaginatedResult<Transaction>>(`/v1/addresses/${address}/transactions`, {
+      limit: opts.limit,
+      before: opts.cursor,
+    });
+  }
+
+  subscribe(filter: AddressFilter, handler: EventHandler): Subscription {
+    return this.ws.subscribe(filter, handler);
   }
 }
 
 class ContractsResource {
-  // TODO: implement
-  async get(_address: string): Promise<Contract | null> {
-    return null;
+  constructor(private readonly rest: RestClient) {}
+
+  get(address: string): Promise<Contract> {
+    return this.rest.get<Contract>(`/v1/contracts/${address}`);
   }
 
-  // TODO: implement
-  async events(
-    _address: string,
-    _options?: { eventName?: string; limit?: number; cursor?: string },
+  events(
+    address: string,
+    opts: { eventName?: string; limit?: number; cursor?: string } = {},
   ): Promise<PaginatedResult<Event>> {
-    return { data: [], nextCursor: null };
+    return this.rest.get<PaginatedResult<Event>>(`/v1/contracts/${address}/events`, {
+      eventName: opts.eventName,
+      limit: opts.limit,
+      before: opts.cursor,
+    });
   }
 }
 
@@ -142,15 +213,4 @@ class StateResource {
   ): Promise<string> {
     throw new NotImplementedError('state.callAt');
   }
-}
-
-function stubSubscription(): Subscription {
-  return {
-    async close() {
-      // TODO: implement
-    },
-    on() {
-      // TODO: implement
-    },
-  };
 }

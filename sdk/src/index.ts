@@ -8,6 +8,7 @@ export {
 } from './errors.js';
 export type {
   Address,
+  Block,
   Contract,
   DecodeConfidence,
   Event,
