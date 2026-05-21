@@ -19,6 +19,10 @@ target/
 **/*.rs.bk
 Cargo.lock.bak
 
+# sqlx offline-mode query cache. The indexer regenerates this with
+# `cargo sqlx prepare` against a live DATABASE_URL; it isn't checked in for v1.
+.sqlx/
+
 # Test / coverage
 coverage/
 .nyc_output/

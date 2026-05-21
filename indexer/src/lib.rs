@@ -6,6 +6,10 @@
 pub mod backfill_worker;
 pub mod block_follower;
 pub mod db_writer;
+pub mod decoded_bus;
+pub mod env;
 pub mod event_decoder;
 pub mod fanout_publisher;
 pub mod ingestion_bus;
+pub mod retention;
+pub mod seed;

@@ -94,10 +94,14 @@ Bounded channels enforce backpressure. If Postgres is slow, the DB writer's chan
 
 Postgres is the durable store. The TimescaleDB extension adds time-series-aware partitioning for tables where it earns its keep.
 
+**TimescaleDB is required, not optional.** On startup the indexer runs `SELECT extversion FROM pg_extension WHERE extname = 'timescaledb'` and exits with code 1 if the extension is missing. The reference `docker-compose.dev.yml` uses the `timescale/timescaledb` image so this passes out of the box; self-hosters using plain Postgres must enable the extension themselves.
+
 **Hypertables (Timescale-managed, time-partitioned):**
 - `events` — every decoded event, partitioned on `block_timestamp`
 - `transactions` — full tx records, partitioned on `block_timestamp`
 - `blocks` — block metadata, partitioned on `timestamp`
+
+**Retention.** All three hypertables have Timescale retention policies driven by the `RETENTION_DAYS` env var (default: `3`; `0` disables retention). The schema migration creates policies with a sensible default; on every startup the indexer reconciles the configured value against the current policy and updates it if they differ. This is what keeps the reference instance's disk usage bounded on a single small VPS.
 
 **Regular tables:**
 - `contracts` — address, ABI, source code (if verified), `storage_layout` (used in v2 but stored from v1), verification metadata
@@ -330,9 +334,11 @@ The Next.js 14 app is a thin consumer of the API. Pages are server-rendered for 
 
 **Open source by default.** The entire stack is MIT-licensed. Self-hosting is a first-class deployment mode supported by the same Docker Compose configuration used by the reference instance.
 
-**Reference instance.** Single hosted deployment at `axon-explorer.poldo.pro` (frontend) and `api.axon-explorer.poldo.pro` (API). Runs on a single small VPS plus managed Postgres and Redis. This is both the public demo and a usable free service; rate limits are tuned to keep the bill bounded.
+**Reference instance.** Single hosted deployment at `axon-explorer.poldo.pro` (frontend) and `api.axon-explorer.poldo.pro` (API). Runs on a single Hetzner CX22 VPS (€4.59/mo, 2 vCPU, 4 GB RAM, 40 GB disk) with Postgres + Timescale, Redis, the indexer, and the API all co-located via Docker Compose. With `RETENTION_DAYS=3` (the default) and Timescale compression, steady-state disk usage stays around ~5 GB. The frontend deploys to Vercel and points at the API hostname. This is both the public demo and a usable free service; rate limits are tuned to keep the bill bounded.
 
-**Self-hosting target.** The same codebase runs on a single small VPS. One Docker Compose file. Configuration via environment variables: chain ID, RPC URLs, Postgres connection string, Redis URL, auth mode.
+**No backups in v1.** The reference instance does not back up Postgres. The indexer mirrors chain state, not generates it — if the database is lost, re-indexing restores everything within hours. The cost of backup tooling (storage, key management, restore drills) isn't justified at this scale. Self-hosters who want backups add their own `pg_dump` cron.
+
+**Self-hosting target.** The same codebase runs on a single small VPS. One Docker Compose file. Configuration via environment variables: chain ID, RPC URLs, Postgres connection string, Redis URL, auth mode, `RETENTION_DAYS`.
 
 ### 7.1 Auth modes
 

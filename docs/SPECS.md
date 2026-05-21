@@ -56,6 +56,7 @@ Published as `@axon/sdk` to npm. The SDK is the public contract between Axon Exp
 - **Search**: by address, tx hash, block number, ENS name.
 - **Watch list**: connected wallet sees a personal dashboard of watched addresses with live updates.
 - **User portal**: wallet-based sign-in (SIWE) for the hosted instance. Generates API keys, shows usage stats, manages rate-limit tier. Optional in self-hosted deployments — operators can run with no auth, anonymous API keys, or full portal.
+- **Bounded retention** via `RETENTION_DAYS` (default: `3`). The indexer creates Timescale retention policies on `events`, `transactions`, and `blocks` so the database stays small on a $5/mo VPS. Set `RETENTION_DAYS=0` to disable retention (unbounded growth — self-hoster's choice). Backfill cold-start fetches the last `RETENTION_DAYS × 7200` blocks from chain head (Ethereum produces ~7200 blocks/day); with retention disabled, the indexer backfills the last 100,000 blocks (~14 days) instead of trying to walk from genesis.
 
 ### 2.4 Site information architecture
 
@@ -172,7 +173,9 @@ Each v2 feature is independently scoped (~2–4 weeks each) and can be built or 
 
 Axon Explorer is open source under MIT. Self-hosting is a first-class deployment mode — not a checkbox feature.
 
-**The reference instance.** A single hosted deployment runs at `axon-explorer.poldo.pro` (frontend) and `api.axon-explorer.poldo.pro` (API). It serves as both the public demo and a usable free service. It runs on modest infrastructure (single small VPS + managed Postgres + managed Redis), so rate limits are real and tuned to keep the bill bounded.
+**The reference instance.** A single hosted deployment runs at `axon-explorer.poldo.pro` (frontend) and `api.axon-explorer.poldo.pro` (API). It serves as both the public demo and a usable free service. It runs on a single Hetzner CX22 VPS (€4.59/mo, 2 vCPU, 4 GB RAM, 40 GB disk) with Postgres + Timescale running locally on the same box. With `RETENTION_DAYS=3` and Timescale compression, steady-state disk usage is ~5 GB. The project is intentionally sized to stay at $5/mo forever; rate limits are real and tuned to keep the bill bounded.
+
+**No backups in v1.** The reference instance does not back up the database. The indexer is a mirror of the source of truth, not the source of truth itself — if the database is lost, re-indexing from chain history restores everything within hours. Backups add operational complexity (storage costs, encryption keys, restore drills) that isn't justified for a demo. Self-hosters who need backups can add their own `pg_dump` cron job. The trade-off is deliberate, not an oversight.
 
 **Self-hosting target.** The entire stack — indexer, API, frontend — runs on a single small VPS via Docker Compose. A single configuration file (or environment variables) picks the chain, RPC, and database connection.
 
