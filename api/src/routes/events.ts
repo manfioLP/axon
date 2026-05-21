@@ -20,6 +20,8 @@ import {
 interface BuildQueryArgs {
   address?: string;
   contractAddress?: string;
+  transactionHash?: string;
+  blockNumber?: number;
   eventName?: string;
   status?: string;
   before?: { b: number; l: number };
@@ -33,6 +35,16 @@ function buildEventsQuery(args: BuildQueryArgs): { sql: string; params: unknown[
   if (args.contractAddress) {
     params.push(hexToBuffer(args.contractAddress));
     where.push(`contract_address = $${params.length}`);
+  }
+
+  if (args.transactionHash) {
+    params.push(hexToBuffer(args.transactionHash));
+    where.push(`transaction_hash = $${params.length}`);
+  }
+
+  if (args.blockNumber !== undefined) {
+    params.push(args.blockNumber);
+    where.push(`block_number = $${params.length}::bigint`);
   }
 
   if (args.address) {
@@ -124,6 +136,8 @@ export function registerEventRoutes(app: OpenAPIHono, pool: pg.Pool) {
     const { sql, params } = buildEventsQuery({
       address: query.address,
       contractAddress: query.contractAddress,
+      transactionHash: query.transactionHash,
+      blockNumber: query.blockNumber,
       eventName,
       status: query.status,
       before,

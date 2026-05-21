@@ -81,6 +81,8 @@ function httpToWs(url: string): string {
 interface ListEventsOptions {
   contractAddress?: string;
   address?: string;
+  transactionHash?: string;
+  blockNumber?: number;
   eventName?: string;
   limit?: number;
   cursor?: string;
@@ -96,6 +98,8 @@ class EventsResource {
     return this.rest.get<PaginatedResult<Event>>('/v1/events', {
       contractAddress: opts.contractAddress,
       address: opts.address,
+      transactionHash: opts.transactionHash,
+      blockNumber: opts.blockNumber,
       eventName: opts.eventName,
       limit: opts.limit,
       before: opts.cursor,

@@ -16,7 +16,14 @@ export default async function HomePage() {
 
   return (
     <section className="grid grid-cols-1 gap-6 lg:grid-cols-[2fr_1fr]">
-      <LiveStream initialEvents={initialEvents} />
+      <LiveStream
+        initialEvents={initialEvents}
+        filters={HOME_FEED_CONTRACTS.map((c) => ({
+          kind: 'contract' as const,
+          contractAddress: c.address,
+        }))}
+        sourceLabel={HOME_FEED_CONTRACTS.map((c) => c.label).join(' · ')}
+      />
       <div className="space-y-6">
         <LatestBlocks blocks={latestBlocks} />
         <FeedSourcesPanel />

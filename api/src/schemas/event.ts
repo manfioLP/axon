@@ -52,6 +52,12 @@ export const EventListQuerySchema = z.object({
   contractAddress: AddressSchema.optional().openapi({
     description: 'Filter by emitting contract address.',
   }),
+  transactionHash: HashSchema.optional().openapi({
+    description: 'Filter to events emitted by this transaction.',
+  }),
+  blockNumber: z.coerce.number().int().nonnegative().optional().openapi({
+    description: 'Filter to events emitted in this block.',
+  }),
   eventName: z.string().optional().openapi({ example: 'Transfer' }),
   status: EventStatusSchema.optional().openapi({
     description:
